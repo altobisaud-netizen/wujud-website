@@ -165,7 +165,7 @@ function StudioWorkspace() {
 
   const clip = (status === "PRIVATE_DRAFT" || status === "PRIVATE_REVIEWED") ? result?.clips?.[0] : undefined;
   const score = clip && typeof clip.editorialScore === "number" && Number.isFinite(clip.editorialScore) && clip.editorialScore >= 0
-    ? Math.round(clip.editorialScore * 10) / 10 : null;
+    ? Number(clip.editorialScore.toFixed(1)) : null;
 
   return <>
     <form className="ws-form" onSubmit={submit} aria-busy={busy}>
