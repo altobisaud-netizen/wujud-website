@@ -1,6 +1,6 @@
 import { readOperationalFlags } from "../wellness/operational/flags";
 const idPattern=/^[a-f0-9]{64}$/;
-export type Clip={title:string;suggestedCaption:string;durationMs:number;editorialScore:number;review:string;mediaPath:string};
+export type Clip={title:string;suggestedCaption:string;durationMs:number;editorialScore?:number|null;scoreKind?:string;review:string;mediaPath:string};
 export type StudioResult={status:string;project?:{id:string;videoId:string;canonicalUrl:string};title?:string;durationMs?:number;clips?:Clip[]};
 export const activeStatus=(status:string)=>["ANALYSIS_QUEUED","ANALYZING","RENDERING"].includes(status);
 export function validProjectId(id:unknown):id is string {return typeof id==="string"&&idPattern.test(id);}

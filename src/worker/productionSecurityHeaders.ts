@@ -41,7 +41,8 @@ export async function fetchAssetsWithSecurityHeaders(
     headers.set(key, value);
   }
   // Authenticated Studio MP4 previews use revocable local object URLs. Keep every other route unchanged.
-  if (new URL(request.url).pathname.replace(/\/+$/, "") === "/studio") {
+  const path = new URL(request.url).pathname.replace(/\/+$/, "").toLowerCase() || "/";
+  if (path === "/studio" || path === "/") {
     const csp = headers.get("Content-Security-Policy");
     if (csp) headers.set("Content-Security-Policy", csp + "; media-src 'self' blob:");
   }

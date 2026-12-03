@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
+import { loadEnv } from "vite";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DIST = path.join(ROOT, "dist", "client");
@@ -24,6 +25,7 @@ const origins = {
 };
 const origin = process.env.WELLNESS_CANONICAL_ORIGIN ?? origins[target];
 const robots = target === "preview" ? "noindex, nofollow" : "index, follow";
+const studioEnabled = loadEnv("production", ROOT, "VITE_").VITE_WUJUD_STUDIO_ENABLED === "1";
 
 const metadataTypeScript = await fs.readFile(METADATA_SOURCE, "utf8");
 const metadataJavaScript = ts.transpileModule(metadataTypeScript, {
@@ -239,6 +241,39 @@ for (const route of WELLNESS_PUBLIC_ROUTES) {
 	await fs.writeFile(output, routeHtml, "utf8");
 }
 
+// The same presentation switch controls both the React homepage and its static
+// metadata. Keep the original Wellness page available when Studio becomes home.
+const studioTitle = "WUJUD Studio | Clips with viral potential";
+const studioDescription = "Turn your link or video into clips with viral potential. WUJUD helps find your strongest moments, with editorial ratings to guide what you share.";
+if (studioEnabled) {
+	const wellnessHtml = replaceHead(baseHtml, "/wellness", {
+		...wellnessRouteMetadata["/"], canonicalPath: "/wellness",
+	}).replace(/<div id="root"><\/div>/, `<div id="root">${staticFallback("/")}</div>`)
+		.replace(/<noscript>[\s\S]*?<\/noscript>/i, "");
+	await fs.writeFile(path.join(DIST, "wellness.html"), wellnessHtml, "utf8");
+	for (const route of ["/", "/studio"]) {
+		const metadata = { canonicalPath: route, en: {
+			title: studioTitle, description: studioDescription,
+			ogTitle: studioTitle, ogDescription: studioDescription,
+		} };
+		const fallback = `<main class="static-wellness" lang="en" dir="ltr">
+			<header><a href="/">WUJUD Studio</a><a href="/wellness">Wellness SARA</a></header>
+			<article><p class="static-wellness__eyebrow">Your next clip starts here</p>
+			<h1>Turn your link or video into clips with viral potential.</h1>
+			<p class="static-wellness__summary">${escapeHtml(studioDescription)}</p>
+			<section><h2>Find the moment worth sharing</h2><p>Start with your video, find the strongest moments, and review your private clips before downloading.</p></section>
+			<section><h2>Understand your viral rating</h2><p>An editorial estimate of a clip's potential, not a prediction of views. Ratings only appear after analysis; no result is guaranteed to go viral.</p></section>
+			<p>Enable JavaScript to check Studio availability. Automatic processing currently requires an invited account and a registered original video; secure file uploads are not available in this pilot.</p></article>
+		</main>`;
+		const studioHtml = replaceHead(baseHtml, route, metadata)
+			.replace(/<html[^>]*>/i, '<html lang="en" dir="ltr">')
+			.replace(/<div id="root"><\/div>/, `<div id="root">${fallback}</div>`)
+			.replace(/<noscript>[\s\S]*?<\/noscript>/i, "")
+			.replace("</head>", `<style>body{margin:0;background:#09080f}.static-wellness{color:#f5f3ff}.static-wellness a,.static-wellness__eyebrow{color:#b99aff}.static-wellness header{border-color:#302a40}</style></head>`);
+		await fs.writeFile(path.join(DIST, route === "/" ? "index.html" : "studio.html"), studioHtml, "utf8");
+	}
+}
+
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${WELLNESS_PUBLIC_ROUTES.map((route) => `  <url><loc>${new URL(route, origin)}</loc></url>`).join("\n")}
@@ -256,11 +291,12 @@ const report = {
 	target,
 	origin,
 	robots,
+	studioEnabled,
 	routes: WELLNESS_PUBLIC_ROUTES.map((route) => ({
 		path: route,
 		file: route === "/" ? "index.html" : `${route.slice(1)}.html`,
-		title: wellnessRouteMetadata[route].en.title,
-		h1: staticContent[route].h1,
+		title: studioEnabled && route === "/" ? studioTitle : wellnessRouteMetadata[route].en.title,
+		h1: studioEnabled && route === "/" ? "Turn your link or video into clips with viral potential." : staticContent[route].h1,
 	})),
 };
 await fs.writeFile(

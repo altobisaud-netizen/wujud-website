@@ -29,7 +29,7 @@ export default function App() {
 
 function AppRoutes() {
 	const path = window.location.pathname.replace(/\/+$/, "").toLowerCase() || "/";
-	if (path === "/studio" && import.meta.env.VITE_WUJUD_STUDIO_ENABLED === "1") {
+	if ((path === "/" || path === "/studio") && import.meta.env.VITE_WUJUD_STUDIO_ENABLED === "1") {
 		return <Suspense fallback={<div className="route-loading">WUJUD</div>}><StudioPage /></Suspense>;
 	}
 	const directRoutes: Record<string, WellnessRoute> = {
