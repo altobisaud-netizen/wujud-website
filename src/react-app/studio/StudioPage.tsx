@@ -7,6 +7,7 @@ import {
   activeStatus, apiOrigin, fetchStudioMedia, studioRequest,
   validProjectId, validYoutubeUrl, type StudioResult,
 } from "./api";
+import { creatorSpotlights } from "./creatorSpotlight";
 import "./studio.css";
 
 const messages: Record<string, string> = {
@@ -209,32 +210,70 @@ function StudioWorkspace() {
   </>;
 }
 
-function ClipExample() {
-  return <figure className="ws-example" aria-labelledby="ws-example-caption">
-    <div className="ws-example-stage">
-      <div className="ws-example-back" aria-hidden="true"><span>YOUR VIDEO</span><div className="ws-waveform">{Array.from({ length: 15 }, (_, i) => <i key={i} />)}</div></div>
-      <div className="ws-example-clip">
-        <div className="ws-example-topline"><span>CLIP PREVIEW</span><span>9:16</span></div>
-        <div className="ws-portrait-art" aria-hidden="true"><div /><i /><b /></div>
-        <div className="ws-example-caption"><span>Your best moment.</span><strong>A whole new audience.</strong></div>
-        <div className="ws-example-timeline" aria-hidden="true"><span /></div>
-      </div>
-      <div className="ws-example-rating">
-        <span className="ws-kicker">VIRAL RATING</span>
-        <div className="ws-rating-placeholder" aria-hidden="true">—</div>
-        <strong>Your clip’s potential,<br />at a glance.</strong>
-        <p>Your rating appears after analysis.</p>
-      </div>
+const checkDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+
+function ReachStat({ value, label }: { value: string; label: string }) {
+  return <div className="ws-reach-stat">
+    <dt>{label}</dt>
+    <dd>{value}</dd>
+  </div>;
+}
+
+function CreatorImage({ name, src }: { name: string; src: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return <div className="ws-video-art">
+    {unavailable
+      ? <span className="ws-image-fallback" aria-hidden="true">{name}</span>
+      : <img src={src} alt="" width="640" height="360" decoding="async"
+          referrerPolicy="no-referrer" onError={() => setUnavailable(true)} />}
+    <span className="ws-youtube-mark" aria-hidden="true">YouTube</span>
+    <span className="ws-open-video" aria-hidden="true">Watch video</span>
+  </div>;
+}
+
+function CreatorSpotlight() {
+  const [selected, setSelected] = useState(0);
+  const featured = creatorSpotlights[selected];
+  if (!featured) return null;
+  return <section id="ws-creators" className="ws-creators" tabIndex={-1} aria-labelledby="ws-creators-title">
+    <div className="ws-spotlight-heading">
+      <h2 id="ws-creators-title">Creator spotlight</h2>
+      <span>Independent picks from YouTube</span>
     </div>
-    <figcaption id="ws-example-caption">Example layout · Your video and rating appear after processing.</figcaption>
-  </figure>;
+    <div className="ws-creator-switcher" role="group" aria-label="Choose a creator video">
+      {creatorSpotlights.map((item, index) =>
+        <button key={item.url} type="button" aria-pressed={selected === index}
+          aria-controls="ws-featured-video" onClick={() => setSelected(index)}>
+          {item.name}
+        </button>
+      )}
+    </div>
+    <article id="ws-featured-video" className="ws-featured-video" aria-labelledby="ws-video-title" aria-live="polite" aria-atomic="true">
+      <a className="ws-original-video" href={featured.url} target="_blank" rel="noopener noreferrer"
+        aria-label={`Watch ${featured.title} by ${featured.name} on YouTube (opens in a new tab)`}>
+        <CreatorImage key={featured.url} name={featured.name} src={featured.thumbnail} />
+        <div className="ws-video-credit">
+          <span>{featured.name} <span aria-hidden="true">·</span> {featured.category}</span>
+          <h3 id="ws-video-title">{featured.title}</h3>
+        </div>
+      </a>
+      <dl className="ws-reach">
+        <ReachStat value={featured.viewsLabel} label="YouTube views" />
+        <ReachStat value={featured.likesLabel} label="YouTube likes" />
+      </dl>
+      {featured.takeaway && <p className="ws-takeaway"><strong>The hook</strong> {featured.takeaway}</p>}
+      <p className="ws-stat-source">Public YouTube milestones for this original · checked <time dateTime={featured.asOf}>{checkDate.format(new Date(featured.asOf))}</time></p>
+    </article>
+  </section>;
 }
 
 export default function StudioPage() {
   const configured = readOperationalFlags().authEnabled && isWellnessClerkConfigured() && Boolean(apiOrigin());
   useEffect(() => {
     const prev = document.title;
-    document.title = "WUJUD Studio — Turn your video into clips with viral potential";
+    document.title = "WUJUD Studio — We make viral clips from your videos";
     return () => { document.title = prev; };
   }, []);
 
@@ -243,6 +282,7 @@ export default function StudioPage() {
     <header className="ws-header">
       <a className="ws-brand" href="/" aria-label="Wujud home"><img className="ws-brand-mark" src="/assets/wujud-icon.png" alt="" width="30" height="30" />WUJUD<span>.ai</span></a>
       <nav aria-label="Studio navigation">
+        <button type="button" className="ws-text-button" onClick={() => goToSection("ws-creators")}>Creators</button>
         <button type="button" className="ws-text-button" onClick={() => goToSection("ws-how")}>How it works</button>
         <button type="button" className="ws-text-button" onClick={() => goToSection("ws-rating")}>Viral rating</button>
       </nav>
@@ -251,49 +291,47 @@ export default function StudioPage() {
     <main id="ws-content" tabIndex={-1}>
       <section className="ws-hero" aria-labelledby="ws-title">
         <div className="ws-hero-copy">
-          <p className="ws-kicker">MORE POTENTIAL IN EVERY VIDEO</p>
-          <h1 id="ws-title">Your link or video.<br /><em>Clips with<br />viral potential.</em></h1>
-          <p className="ws-intro">We help turn your content into short clips built to catch attention. Find your strongest moments, review their viral rating, and choose what to share.</p>
+          <h1 id="ws-title">We make <em>viral clips</em> from your videos.</h1>
+          <p className="ws-intro">Give us your YouTube link. We find the moments in your video that people will want to share, cut them into short clips, and give each one a viral rating.</p>
           <div className="ws-hero-actions">
-            <button type="button" onClick={() => goToSection("ws-create")}>Create my clips</button>
-            <button type="button" className="ws-secondary" onClick={() => goToSection("ws-rating")}>Explore the viral rating</button>
+            <button type="button" onClick={() => goToSection("ws-create")}>Make my clips</button>
+            <button type="button" className="ws-secondary" onClick={() => goToSection("ws-rating")}>How the rating works</button>
           </div>
-          <p className="ws-hero-note">Start with a YouTube link · Video uploads coming soon</p>
         </div>
-        <ClipExample />
+        <CreatorSpotlight />
       </section>
 
       <section id="ws-create" className="ws-create" tabIndex={-1} aria-labelledby="ws-create-title">
-        <div className="ws-create-heading"><div><p className="ws-kicker">START WITH YOUR CONTENT</p><h2 id="ws-create-title">Find the clip worth sharing.</h2></div><span className="ws-pilot-label">Private pilot</span></div>
+        <div className="ws-create-heading"><h2 id="ws-create-title">Start with your video.</h2></div>
         {configured ? <StudioSession /> : <div className="ws-offline">
-          <label htmlFor="ws-unavailable-url">Your YouTube video link</label>
-          <div className="ws-input-row"><input id="ws-unavailable-url" type="url" placeholder="Paste your YouTube link" disabled aria-describedby="ws-unavailable-note" /><button type="button" disabled>Create clips</button></div>
-          <p id="ws-unavailable-note" role="status">Automatic clip creation isn’t connected here yet. You can explore how clips and ratings work below.</p>
+          <p role="status">Automatic clip creation is currently unavailable.</p>
+          <button type="button" className="ws-secondary" onClick={() => goToSection("ws-creators")}>Explore the creator videos</button>
         </div>}
-        <p className="ws-helper ws-pilot-note">The pilot creates one private clip from an approved original. You review it before sharing.</p>
+        {configured && <p className="ws-helper ws-pilot-note">Pilot access supports one private clip per registered original. You choose when to share it.</p>}
       </section>
 
       <section id="ws-how" className="ws-section" tabIndex={-1} aria-labelledby="ws-how-title">
-        <p className="ws-kicker">FROM LONG VIDEO TO SHORT CLIP</p>
-        <h2 id="ws-how-title">Bring the content.<br />Find its strongest moment.</h2>
+        <h2 id="ws-how-title">From one video to your next short.</h2>
         <div className="ws-steps">
-          <article><span className="ws-step-icon" aria-hidden="true">↗</span><h3>Add your video</h3><p>Start with a YouTube link to content you own or have permission to use.</p></article>
-          <article><span className="ws-step-icon" aria-hidden="true">✦</span><h3>Discover your clip</h3><p>Wujud looks for a strong moment and shapes it into a short clip for you to review.</p></article>
-          <article><span className="ws-step-icon" aria-hidden="true">▥</span><h3>Check its viral rating</h3><p>Use the creative quality estimate to decide what to refine and what to share.</p></article>
+          <article><h3>Paste your link</h3><p>Choose a video you own or have permission to use.</p></article>
+          <article><h3>Find the moment</h3><p>Wujud looks for a question, reveal or story that works as a clip on its own.</p></article>
+          <article><h3>Review your cut</h3><p>Check the viral rating, preview the actual clip and download your favorite cut.</p></article>
         </div>
       </section>
 
       <section id="ws-rating" className="ws-rating-section" tabIndex={-1} aria-labelledby="ws-rating-title">
-        <div className="ws-rating-art" aria-hidden="true"><div className="ws-rating-ring"><span>Viral<br /><strong>rating</strong></span></div><span className="ws-rating-tag">CREATIVE POTENTIAL</span></div>
-        <div><p className="ws-kicker">UNDERSTAND THE POTENTIAL</p><h2 id="ws-rating-title">A rating that helps<br />you choose your next clip.</h2>
-          <p className="ws-section-intro">Your viral rating puts the clip’s creative quality in view, so you have a clearer starting point for review.</p>
-          <ul className="ws-rating-points"><li><strong>See the actual score.</strong> It appears when the engine has analyzed your clip.</li><li><strong>Make your own call.</strong> Watch the full clip, review its quality, and decide what fits your audience.</li><li><strong>Keep the context.</strong> The rating is an editorial estimate. Audience, platform and timing still shape how a clip performs.</li></ul>
-          <p className="ws-rating-footnote">We aim to give your clips viral potential. No rating can guarantee views or virality.</p>
+        <div className="ws-rating-art" aria-hidden="true">
+          <div className="ws-rating-ring"><span>Viral<strong>rating</strong></span></div>
+        </div>
+        <div>
+          <h2 id="ws-rating-title">Which clip would you post?</h2>
+          <p className="ws-section-intro">The viral rating is an editorial score for your finished clip. Watch the preview with the score in mind. Does the opening grab you? Would you send the ending to a friend?</p>
+          <p className="ws-rating-footnote">The score appears after analysis. Your audience, the platform and when you post all shape the reach a clip can earn.</p>
         </div>
       </section>
 
       <section className="ws-section ws-faq" aria-labelledby="ws-faq-title">
-        <div><p className="ws-kicker">A LITTLE MORE CLARITY</p><h2 id="ws-faq-title">Before you<br />create a clip.</h2></div>
+        <div><h2 id="ws-faq-title">About your clips</h2></div>
         <div className="ws-faq-list">
           <details><summary>Will my clips go viral?</summary><p>That is what we help you work toward. Wujud aims to find strong moments and turn them into shareable clips, but no tool can promise that a video will go viral. The rating helps you assess creative potential.</p></details>
           <details><summary>What does the viral rating measure?</summary><p>It displays the editorial score returned by the clip engine. This is an estimate of the clip’s creative quality, not a percentage chance of going viral or a prediction of views. A rating is shown only after analysis.</p></details>
@@ -302,8 +340,11 @@ export default function StudioPage() {
         </div>
       </section>
 
-      <section className="ws-closing" aria-labelledby="ws-closing-title"><p className="ws-kicker">START WITH WHAT YOU HAVE</p><h2 id="ws-closing-title">Your next great clip<br />could already be in your video.</h2><button type="button" onClick={() => goToSection("ws-create")}>Find my next clip</button></section>
+      <section className="ws-closing" aria-labelledby="ws-closing-title">
+        <h2 id="ws-closing-title">Which video should we cut first?</h2>
+        <button type="button" onClick={() => goToSection("ws-create")}>Make my clips</button>
+      </section>
     </main>
-    <footer className="ws-footer"><a href="/">WUJUD.ai</a><p>Your content. More possibilities.</p><span>Studio · Private pilot</span></footer>
+    <footer className="ws-footer"><a href="/">WUJUD.ai</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
   </div>;
 }

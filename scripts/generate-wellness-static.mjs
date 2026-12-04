@@ -27,17 +27,14 @@ const origin = process.env.WELLNESS_CANONICAL_ORIGIN ?? origins[target];
 const robots = target === "preview" ? "noindex, nofollow" : "index, follow";
 const studioEnabled = loadEnv("production", ROOT, "VITE_").VITE_WUJUD_STUDIO_ENABLED === "1";
 
-const metadataTypeScript = await fs.readFile(METADATA_SOURCE, "utf8");
-const metadataJavaScript = ts.transpileModule(metadataTypeScript, {
-	compilerOptions: {
-		module: ts.ModuleKind.ES2022,
-		target: ts.ScriptTarget.ES2022,
-	},
-}).outputText;
-const metadataModule = await import(
-	`data:text/javascript;base64,${Buffer.from(metadataJavaScript).toString("base64")}`
-);
-const { WELLNESS_PUBLIC_ROUTES, wellnessRouteMetadata } = metadataModule;
+async function readDataModule(sourcePath) {
+	const source = await fs.readFile(sourcePath, "utf8");
+	const { outputText } = ts.transpileModule(source, {
+		compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+	});
+	return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+}
+const { WELLNESS_PUBLIC_ROUTES, wellnessRouteMetadata } = await readDataModule(METADATA_SOURCE);
 
 const staticContent = {
 	"/": {
@@ -243,9 +240,12 @@ for (const route of WELLNESS_PUBLIC_ROUTES) {
 
 // The same presentation switch controls both the React homepage and its static
 // metadata. Keep the original Wellness page available when Studio becomes home.
-const studioTitle = "WUJUD Studio | Clips with viral potential";
-const studioDescription = "Turn your link or video into clips with viral potential. WUJUD helps find your strongest moments, with editorial ratings to guide what you share.";
+const studioHeadline = "We make viral clips from your videos.";
+const studioTitle = "WUJUD Studio | Viral clips from your videos";
+const studioDescription = "Bring a video or YouTube link. WUJUD finds the strongest moment, cuts it into a short clip and gives it a viral rating to help you choose what to share.";
 if (studioEnabled) {
+	const { creatorSpotlights } = await readDataModule(path.join(ROOT, "src/react-app/studio/creatorSpotlight.ts"));
+	const spotlight = creatorSpotlights.map(clip => `<li><strong>${escapeHtml(clip.name)}</strong> · <a href="${escapeHtml(clip.url)}">${escapeHtml(clip.title)}</a> · ${escapeHtml(clip.viewsLabel)} views · ${escapeHtml(clip.likesLabel)} likes</li>`).join("");
 	const wellnessHtml = replaceHead(baseHtml, "/wellness", {
 		...wellnessRouteMetadata["/"], canonicalPath: "/wellness",
 	}).replace(/<div id="root"><\/div>/, `<div id="root">${staticFallback("/")}</div>`)
@@ -258,12 +258,11 @@ if (studioEnabled) {
 		} };
 		const fallback = `<main class="static-wellness" lang="en" dir="ltr">
 			<header><a href="/">WUJUD Studio</a><a href="/wellness">Wellness SARA</a></header>
-			<article><p class="static-wellness__eyebrow">Your next clip starts here</p>
-			<h1>Turn your link or video into clips with viral potential.</h1>
+			<article><h1>${escapeHtml(studioHeadline)}</h1>
 			<p class="static-wellness__summary">${escapeHtml(studioDescription)}</p>
-			<section><h2>Find the moment worth sharing</h2><p>Start with your video, find the strongest moments, and review your private clips before downloading.</p></section>
-			<section><h2>Understand your viral rating</h2><p>An editorial estimate of a clip's potential, not a prediction of views. Ratings only appear after analysis; no result is guaranteed to go viral.</p></section>
-			<p>Enable JavaScript to check Studio availability. Automatic processing currently requires an invited account and a registered original video; secure file uploads are not available in this pilot.</p></article>
+			<section><h2>Creator originals on YouTube</h2><p>Views and likes on each creator’s original video. Public milestones checked December 4, 2026.</p><ul>${spotlight}</ul></section>
+			<section><h2>Review your clip’s viral rating</h2><p>The rating helps you judge the creative potential of a clip. Watch it back and decide what fits your audience.</p></section>
+			<p>Enable JavaScript to open the Studio and check your video.</p></article>
 		</main>`;
 		const studioHtml = replaceHead(baseHtml, route, metadata)
 			.replace(/<html[^>]*>/i, '<html lang="en" dir="ltr">')
@@ -296,7 +295,7 @@ const report = {
 		path: route,
 		file: route === "/" ? "index.html" : `${route.slice(1)}.html`,
 		title: studioEnabled && route === "/" ? studioTitle : wellnessRouteMetadata[route].en.title,
-		h1: studioEnabled && route === "/" ? "Turn your link or video into clips with viral potential." : staticContent[route].h1,
+		h1: studioEnabled && route === "/" ? studioHeadline : staticContent[route].h1,
 	})),
 };
 await fs.writeFile(
