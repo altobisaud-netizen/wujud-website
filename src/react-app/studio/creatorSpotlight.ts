@@ -1,0 +1,43 @@
+// Historical milestones on the creators' original uploads. Each source link
+// points to the individual video whose public counts were checked on this date.
+export const creatorSpotlights = [
+  {
+    name: "MrBeast",
+    title: "Would You Fly To Paris For A Baguette?",
+    category: "Challenge",
+    takeaway: "One question turns a quick errand into a trip to Paris. You want to hear the answer.",
+    url: "https://www.youtube.com/watch?v=se50viFJ0AQ",
+    thumbnail: "https://i.ytimg.com/vi/se50viFJ0AQ/hqdefault.jpg",
+    views: 1_857_218_876,
+    likes: 58_000_000,
+    viewsLabel: "1.85B+",
+    likesLabel: "58M",
+    asOf: "2026-12-04",
+  },
+  {
+    name: "Daniel LaBelle",
+    title: "If Cleaning Was a Timed Sport. Part 2",
+    category: "Physical comedy",
+    takeaway: "Add a race clock to an ordinary chore and the audience understands the joke immediately.",
+    url: "https://www.youtube.com/watch?v=JfbnpYLe3Ms",
+    thumbnail: "https://i.ytimg.com/vi/JfbnpYLe3Ms/hqdefault.jpg",
+    views: 1_692_966_440,
+    likes: 38_000_000,
+    viewsLabel: "1.69B+",
+    likesLabel: "38M",
+    asOf: "2026-12-04",
+  },
+  {
+    name: "Mark Rober",
+    title: "Tennis Ball Cannon vs Human Strength",
+    category: "Science",
+    takeaway: "A person versus a cannon gives viewers something to predict before they see the result.",
+    url: "https://www.youtube.com/watch?v=NnvIwG0S8WE",
+    thumbnail: "https://i.ytimg.com/vi/NnvIwG0S8WE/hqdefault.jpg",
+    views: 35_054_387,
+    likes: 501_398,
+    viewsLabel: "35M+",
+    likesLabel: "500K+",
+    asOf: "2026-12-04",
+  },
+] as const;

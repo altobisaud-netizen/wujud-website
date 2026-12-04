@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
+import { loadEnv } from "vite";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DIST = path.join(ROOT, "dist", "client");
@@ -24,18 +25,16 @@ const origins = {
 };
 const origin = process.env.WELLNESS_CANONICAL_ORIGIN ?? origins[target];
 const robots = target === "preview" ? "noindex, nofollow" : "index, follow";
+const studioEnabled = loadEnv("production", ROOT, "VITE_").VITE_WUJUD_STUDIO_ENABLED === "1";
 
-const metadataTypeScript = await fs.readFile(METADATA_SOURCE, "utf8");
-const metadataJavaScript = ts.transpileModule(metadataTypeScript, {
-	compilerOptions: {
-		module: ts.ModuleKind.ES2022,
-		target: ts.ScriptTarget.ES2022,
-	},
-}).outputText;
-const metadataModule = await import(
-	`data:text/javascript;base64,${Buffer.from(metadataJavaScript).toString("base64")}`
-);
-const { WELLNESS_PUBLIC_ROUTES, wellnessRouteMetadata } = metadataModule;
+async function readDataModule(sourcePath) {
+	const source = await fs.readFile(sourcePath, "utf8");
+	const { outputText } = ts.transpileModule(source, {
+		compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+	});
+	return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+}
+const { WELLNESS_PUBLIC_ROUTES, wellnessRouteMetadata } = await readDataModule(METADATA_SOURCE);
 
 const staticContent = {
 	"/": {
@@ -239,6 +238,41 @@ for (const route of WELLNESS_PUBLIC_ROUTES) {
 	await fs.writeFile(output, routeHtml, "utf8");
 }
 
+// The same presentation switch controls both the React homepage and its static
+// metadata. Keep the original Wellness page available when Studio becomes home.
+const studioHeadline = "We make viral clips from your videos.";
+const studioTitle = "WUJUD Studio | Viral clips from your videos";
+const studioDescription = "Bring a video or YouTube link. WUJUD finds the strongest moment, cuts it into a short clip and gives it a viral rating to help you choose what to share.";
+if (studioEnabled) {
+	const { creatorSpotlights } = await readDataModule(path.join(ROOT, "src/react-app/studio/creatorSpotlight.ts"));
+	const spotlight = creatorSpotlights.map(clip => `<li><strong>${escapeHtml(clip.name)}</strong> · <a href="${escapeHtml(clip.url)}">${escapeHtml(clip.title)}</a> · ${escapeHtml(clip.viewsLabel)} views · ${escapeHtml(clip.likesLabel)} likes</li>`).join("");
+	const wellnessHtml = replaceHead(baseHtml, "/wellness", {
+		...wellnessRouteMetadata["/"], canonicalPath: "/wellness",
+	}).replace(/<div id="root"><\/div>/, `<div id="root">${staticFallback("/")}</div>`)
+		.replace(/<noscript>[\s\S]*?<\/noscript>/i, "");
+	await fs.writeFile(path.join(DIST, "wellness.html"), wellnessHtml, "utf8");
+	for (const route of ["/", "/studio"]) {
+		const metadata = { canonicalPath: route, en: {
+			title: studioTitle, description: studioDescription,
+			ogTitle: studioTitle, ogDescription: studioDescription,
+		} };
+		const fallback = `<main class="static-wellness" lang="en" dir="ltr">
+			<header><a href="/">WUJUD Studio</a><a href="/wellness">Wellness SARA</a></header>
+			<article><h1>${escapeHtml(studioHeadline)}</h1>
+			<p class="static-wellness__summary">${escapeHtml(studioDescription)}</p>
+			<section><h2>Creator originals on YouTube</h2><p>Views and likes on each creator’s original video. Public milestones checked December 4, 2026.</p><ul>${spotlight}</ul></section>
+			<section><h2>Review your clip’s viral rating</h2><p>The rating helps you judge the creative potential of a clip. Watch it back and decide what fits your audience.</p></section>
+			<p>Enable JavaScript to open the Studio and check your video.</p></article>
+		</main>`;
+		const studioHtml = replaceHead(baseHtml, route, metadata)
+			.replace(/<html[^>]*>/i, '<html lang="en" dir="ltr">')
+			.replace(/<div id="root"><\/div>/, `<div id="root">${fallback}</div>`)
+			.replace(/<noscript>[\s\S]*?<\/noscript>/i, "")
+			.replace("</head>", `<style>body{margin:0;background:#09080f}.static-wellness{color:#f5f3ff}.static-wellness a,.static-wellness__eyebrow{color:#b99aff}.static-wellness header{border-color:#302a40}</style></head>`);
+		await fs.writeFile(path.join(DIST, route === "/" ? "index.html" : "studio.html"), studioHtml, "utf8");
+	}
+}
+
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${WELLNESS_PUBLIC_ROUTES.map((route) => `  <url><loc>${new URL(route, origin)}</loc></url>`).join("\n")}
@@ -256,11 +290,12 @@ const report = {
 	target,
 	origin,
 	robots,
+	studioEnabled,
 	routes: WELLNESS_PUBLIC_ROUTES.map((route) => ({
 		path: route,
 		file: route === "/" ? "index.html" : `${route.slice(1)}.html`,
-		title: wellnessRouteMetadata[route].en.title,
-		h1: staticContent[route].h1,
+		title: studioEnabled && route === "/" ? studioTitle : wellnessRouteMetadata[route].en.title,
+		h1: studioEnabled && route === "/" ? studioHeadline : staticContent[route].h1,
 	})),
 };
 await fs.writeFile(
